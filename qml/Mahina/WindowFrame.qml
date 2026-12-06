@@ -16,11 +16,13 @@ Rectangle {
     property string title:       ""
     property bool   closable:    true
     property bool   minimizable: true
+    property bool   maximizable: true
     property bool   resizable:   true
     property bool   showShadow:  true
 
     signal closeRequested()
     signal minimized()
+    signal maximizeRequested()
 
     default property alias content: _contentArea.data
 
@@ -62,7 +64,7 @@ Rectangle {
                 model: [
                     { visible: root.closable,    color: "#ff5f57", tip: "Close"    },
                     { visible: root.minimizable, color: "#febc2e", tip: "Minimize" },
-                    { visible: true,             color: "#28c840", tip: "Expand"   },
+                    { visible: root.maximizable, color: "#28c840", tip: "Expand"   },
                 ]
                 delegate: Rectangle {
                     id: _dot
@@ -77,6 +79,7 @@ Rectangle {
                         onClicked: {
                             if (_dot.index === 0) root.closeRequested()
                             else if (_dot.index === 1) root.minimized()
+                            else root.maximizeRequested()
                         }
                     }
                 }

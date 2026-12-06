@@ -7,7 +7,9 @@ AbstractButton {
     id: root
 
     // ── API ──────────────────────────────────────────────────────────────────
-    enum Variant { Filled, Outlined, Ghost, Danger }
+    // Tonal: primary-tinted fill. Neutral: grey fill. New variants go at the
+    // end so the numeric values of the older ones never change.
+    enum Variant { Filled, Outlined, Ghost, Danger, Tonal, Neutral }
     enum Size    { Sm, Md, Lg }
 
     property int variant: Button.Variant.Filled
@@ -16,6 +18,7 @@ AbstractButton {
     property int    iconWeight: Icon.Weight.Regular
     property bool   loading:    false
     property bool   iconOnly:   false
+    property real   radius:     Theme.radiusSm
 
     // ── Sizing ───────────────────────────────────────────────────────────────
     readonly property real _hPad: size === Button.Size.Sm ? Theme.sp3
@@ -34,7 +37,7 @@ AbstractButton {
                                     : size === Button.Size.Lg ? 20
                                     : 16
 
-    readonly property real _radius: Theme.radiusSm
+    readonly property real _radius: radius
 
     // ── Resolved colors ───────────────────────────────────────────────────────
     readonly property color _bg: {
@@ -49,6 +52,9 @@ AbstractButton {
             if (_hovered)          return Qt.darker(Theme.error, 1.07)
             return Theme.error
         }
+        // Hover and press on the filled tones come from _tint, drawn over this.
+        if (variant === Button.Variant.Tonal)   return Theme.primarySubtle
+        if (variant === Button.Variant.Neutral) return Theme.surfaceVariant
         if (pressed)               return Theme.primarySubtle
         if (_hovered)              return Theme.primarySubtle
         return Qt.rgba(Theme.primarySubtle.r, Theme.primarySubtle.g, Theme.primarySubtle.b, 0)
@@ -58,6 +64,8 @@ AbstractButton {
         if (!enabled)                              return Theme.textDisabled
         if (variant === Button.Variant.Filled)     return Theme.textOnPrimary
         if (variant === Button.Variant.Danger)     return Theme.textOnPrimary
+        if (variant === Button.Variant.Tonal)      return Theme.primary
+        if (variant === Button.Variant.Neutral)    return Theme.textPrimary
         if (_hovered || pressed)                   return Theme.primary
         return variant === Button.Variant.Outlined ? Theme.primary : Theme.textPrimary
     }
@@ -91,6 +99,19 @@ AbstractButton {
         border.width: root.variant === Button.Variant.Outlined ? 1 : 0
 
         Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+
+        // Tonal and Neutral keep their fill and darken it on hover and press
+        // with the theme's hover tint, so it works the same in light and dark.
+        Rectangle {
+            id: _tint
+            anchors.fill: parent
+            radius:  parent.radius
+            color:   Theme.hover
+            visible: root.enabled
+                     && (root.variant === Button.Variant.Tonal || root.variant === Button.Variant.Neutral)
+                     && (root._hovered || root.pressed)
+            opacity: root.pressed ? 1 : 0.7
+        }
     }
 
     // ── Focus ring ────────────────────────────────────────────────────────────
