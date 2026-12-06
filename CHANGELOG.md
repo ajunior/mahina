@@ -5,6 +5,12 @@ All notable changes to Mahina are documented here.
 Entry prefixes: **New** (new component or asset), **Feat** (new capability on an
 existing component), **Fix** (bug fix), **Break** (breaking change), **Docs**.
 
+## Unreleased
+
+- **Feat** `Button` has two filled variants for keys and secondary actions, `Tonal` (a `primarySubtle` fill with `primary` text) and `Neutral` (a `surfaceVariant` fill with `textPrimary` text). Between `Filled`, which is for the one main action, and `Ghost` or `Outlined`, which have no fill, there was nothing for a set of buttons that should all read as buttons without shouting: a calculator keypad came out as either a grid of loose digits or a grid of outlined boxes. Hover and press lay `Theme.hover` over the fill, so both work in light and dark themes. They come after `Danger` in the enum, so existing values keep their numbers
+- **Feat** `Button.radius` sets the corner radius; it defaults to `Theme.radiusSm`, so existing buttons are unchanged. Large keypads and toolbars looked boxy at 4 px and had no way to round off short of replacing the background
+- **Feat** `WindowFrame.maximizable` hides the green button, which was shown whatever the window could do, and `maximizeRequested()` fires when it is clicked; before, the click did nothing. A frame for a window that cannot be maximised, or whose maximise lives elsewhere (a double-click on the title bar), can now leave it out. The property defaults to `true`, so existing frames are unchanged
+
 ## 0.45.27
 
 - **Fix** Clicking inside a `Dialog` or an `AlertDialog` no longer closes it. The box had nothing to take a click, so a click on a label or on empty space inside fell through to the backdrop's `MouseArea`, which closes the dialog — reading a dialog's text and clicking it, or missing a field by a few pixels, dismissed it and dropped whatever was typed. The box swallows its own clicks now; only a click on the backdrop closes it, as before
