@@ -94,9 +94,29 @@ Both default to `ON` only when Mahina is the top-level project.
 | `MAHINA_EXAMPLE` | top-level only | Build the `MahinaExample` demo app |
 | `MAHINA_INSTALL` | top-level only | Generate Mahina's install rules |
 | `MAHINA_EXTRAS`  | `OFF` | Build the [MahinaExtras](#mahinaextras) C++ companion library |
+| `MAHINA_SHARED`  | `OFF` | Build Mahina as a shared library instead of a static one |
 
-Override either explicitly, e.g. `-DMAHINA_INSTALL=ON` in a superbuild that
+Override any of them explicitly, e.g. `-DMAHINA_INSTALL=ON` in a superbuild that
 really does want to install Mahina alongside its own targets.
+
+### Static or shared
+
+Mahina is a static library by default: each app carries its own copy and needs
+nothing installed beside it. Several apps built on Mahina, such as a desktop's
+suite, can share one copy instead with `-DMAHINA_SHARED=ON`. In a Release build
+that takes each executable from about 30 MB (stripped) to under 1 MB, plus one
+`libMahina.so`. Startup costs a few milliseconds more for the dynamic loader;
+memory is about the same for one app and a little lower from the second on.
+
+Link `Mahina::All` and the choice stays in the build options: it is the library,
+its QML plugin and the `Q_IMPORT_PLUGIN` shim when static. When shared, it is
+the library and a one-line source that references it, so a linker running with
+`--as-needed` does not drop a library the app only reaches through QML; the
+plugin is optional there, and the types register as the library loads.
+
+```cmake
+target_link_libraries(MyApp PRIVATE Qt6::Quick Mahina::All)
+```
 
 ### As an installed package
 
@@ -117,8 +137,8 @@ find_package(Mahina REQUIRED)
 qt_add_executable(MyApp main.cpp)
 qt_add_qml_module(MyApp URI MyApp VERSION 1.0 QML_FILES Main.qml)
 
-# Mahina::All links the backing library and the QML plugin, and adds the
-# Q_IMPORT_PLUGIN shim to your sources. Link it whether or not your project
+# Mahina::All links the backing library and, for a static install, the QML
+# plugin and the Q_IMPORT_PLUGIN shim. Link it whether or not your project
 # uses qt_add_executable.
 target_link_libraries(MyApp PRIVATE Qt6::Quick Mahina::All)
 ```

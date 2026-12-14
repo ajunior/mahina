@@ -6,6 +6,7 @@
 #     bash scripts/ci-check.sh                     # builds in build-ci/
 #     bash scripts/ci-check.sh /tmp/mahina-ci      # builds elsewhere
 #     bash scripts/ci-check.sh --update-baseline   # accept the current lint counts
+#     bash scripts/ci-check.sh --shared            # build Mahina as a shared library
 #
 # Qt is located through CMAKE_PREFIX_PATH, exactly as for a normal build:
 #
@@ -30,11 +31,13 @@ BOOT_SECONDS="${BOOT_SECONDS:-10}"
 JOBS="${JOBS:-$(nproc)}"
 
 UPDATE_BASELINE=0
+SHARED=OFF
 BUILD_DIR=""
 for arg in "$@"; do
     case "$arg" in
         --update-baseline) UPDATE_BASELINE=1 ;;
-        -h|--help) sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --shared) SHARED=ON ;;
+        -h|--help) sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) BUILD_DIR="$arg" ;;
     esac
 done
@@ -53,11 +56,12 @@ fail() { printf '   \033[31mFAIL\033[0m %s\n' "$1"; FAILED+=("$1"); }
 # MAHINA_EXTRAS defaults to off and MAHINA_EXAMPLE only follows the top-level
 # project, so both are forced on here: CI is the one place that has to compile
 # every line the repo ships, not just the subset a consumer pulls in.
-step "Build (library + extras + demo app)"
+step "Build (library + extras + demo app, MAHINA_SHARED=$SHARED)"
 if cmake -S "$ROOT" -B "$BUILD_DIR" \
          -DCMAKE_BUILD_TYPE=Release \
          -DMAHINA_EXAMPLE=ON \
-         -DMAHINA_EXTRAS=ON > "$LOGS/configure.log" 2>&1; then
+         -DMAHINA_EXTRAS=ON \
+         -DMAHINA_SHARED="$SHARED" > "$LOGS/configure.log" 2>&1; then
     pass "configure"
 else
     cat "$LOGS/configure.log"
