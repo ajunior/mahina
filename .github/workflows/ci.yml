@@ -17,8 +17,14 @@ concurrency:
 
 jobs:
   check:
-    name: Build, boot and lint
+    name: Build, boot and lint (${{ matrix.library }})
     runs-on: ubuntu-latest
+    # Both ways Mahina can be built: static (the default) and shared
+    # (MAHINA_SHARED=ON). Each runs every gate.
+    strategy:
+      fail-fast: false
+      matrix:
+        library: [static, shared]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -43,7 +49,7 @@ jobs:
       - name: Run the gate
         env:
           CMAKE_PREFIX_PATH: ${{ env.QT_ROOT_DIR }}
-        run: bash scripts/ci-check.sh "${{ runner.temp }}/build-ci"
+        run: bash scripts/ci-check.sh ${{ matrix.library == 'shared' && '--shared' || '' }} "${{ runner.temp }}/build-ci"
 
       # The gate prints what failed, but the underlying compiler / qmllint output
       # is what you actually need to fix it.
@@ -51,6 +57,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: ci-logs
+          name: ci-logs-${{ matrix.library }}
           path: ${{ runner.temp }}/build-ci/ci-logs/
           retention-days: 7

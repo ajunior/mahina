@@ -21,4 +21,4 @@ set_target_properties(MahinaExample PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/bin"
 )
 
-target_link_libraries(MahinaExample PRIVATE Qt6::Quick Mahina Mahinaplugin Mahinaplugin_init)
+target_link_libraries(MahinaExample PRIVATE Qt6::Quick Mahina::All)
