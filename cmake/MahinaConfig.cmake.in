@@ -67,4 +67,29 @@ else()
     endif()
 endif()
 
+# MahinaExtras (SyntaxHighlighter…), when Mahina was installed with it
+# (MAHINA_EXTRAS): always static. Link Mahina::Extras; it brings the QML
+# plugin and its import shim, for QML that imports MahinaExtras.
+set(MAHINA_EXTRAS @MAHINA_EXTRAS@)
+if(MAHINA_EXTRAS AND NOT TARGET Mahina::Extras)
+    find_library(_mahina_extras NAMES MahinaExtras PATHS "${_mahina_lib_dir}" REQUIRED NO_DEFAULT_PATH)
+    find_library(_mahina_extras_plugin NAMES MahinaExtrasplugin PATHS "${_mahina_lib_dir}" REQUIRED NO_DEFAULT_PATH)
+    add_library(Mahina::ExtrasLibrary STATIC IMPORTED)
+    set_target_properties(Mahina::ExtrasLibrary PROPERTIES
+        IMPORTED_LOCATION "${_mahina_extras}"
+        INTERFACE_INCLUDE_DIRECTORIES "@PACKAGE_CMAKE_INSTALL_INCLUDEDIR@/MahinaExtras"
+        INTERFACE_LINK_LIBRARIES "Qt6::Quick"
+    )
+    add_library(Mahina::ExtrasPlugin STATIC IMPORTED)
+    set_target_properties(Mahina::ExtrasPlugin PROPERTIES
+        IMPORTED_LOCATION "${_mahina_extras_plugin}"
+        INTERFACE_LINK_LIBRARIES "Mahina::ExtrasLibrary"
+    )
+    add_library(Mahina::Extras INTERFACE IMPORTED)
+    set_target_properties(Mahina::Extras PROPERTIES
+        INTERFACE_LINK_LIBRARIES "Mahina::ExtrasLibrary;Mahina::ExtrasPlugin"
+        INTERFACE_SOURCES "${_mahina_data_dir}/MahinaExtrasplugin_init.cpp"
+    )
+endif()
+
 check_required_components(Mahina)

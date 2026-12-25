@@ -5,6 +5,11 @@ All notable changes to Mahina are documented here.
 Entry prefixes: **New** (new component or asset), **Feat** (new capability on an
 existing component), **Fix** (bug fix), **Break** (breaking change), **Docs**.
 
+## Unreleased
+
+- **Feat** An installed Mahina carries MahinaExtras when built with `MAHINA_EXTRAS`: the static library and its QML plugin, the `SyntaxHighlighter` header, the import shim, and qmldir and `.qmltypes`. `find_package(Mahina)` gives `Mahina::Extras` (for `import MahinaExtras`) and `Mahina::ExtrasLibrary` (the C++ classes only). Before, only a FetchContent build could use MahinaExtras, so a distribution package of Mahina had no syntax highlighting
+- **Feat** The install puts Inter in `share/fonts/Mahina`, so programs that find fonts through fontconfig (a compositor drawing window titles) can use the font Mahina's apps draw with
+
 ## 0.45.31
 
 - **Fix** `MenuBar` no longer warns "TypeError: Cannot read property 'width' of null" as it makes each dropdown item: the items took their size from `parent`, which a Repeater sets only after making them. They size to the dropdown and the bar instead

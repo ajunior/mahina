@@ -20,6 +20,7 @@ option(MAHINA_INSTALL "Generate Mahina's install rules"  ${PROJECT_IS_TOP_LEVEL}
 # Mahina in every binary (about 30 MB each, stripped, most of it the QML compiled
 # ahead of time), so it can build one shared library instead.
 option(MAHINA_SHARED "Build Mahina as a shared library instead of a static one" OFF)
+option(MAHINA_EXTRAS "Build MahinaExtras (C++ companion library)" OFF)
 
 if(MAHINA_SHARED)
     qt_add_library(Mahina SHARED)
@@ -724,7 +725,16 @@ install(
         PATTERN "*.qmltypes"
 )
 
-# 3. CMake package config
+# 3. Inter, which the library also carries in its resources, for programs that
+#    find fonts through fontconfig (a compositor drawing window titles in the
+#    same font as the apps). Installed under share/fonts, where fontconfig looks.
+install(FILES
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/InterVariable.ttf"
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/licenses/Inter-OFL.txt"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/fonts/Mahina"
+)
+
+# 4. CMake package config
 configure_package_config_file(
     "${CMAKE_CURRENT_SOURCE_DIR}/cmake/MahinaConfig.cmake.in"
     "${CMAKE_CURRENT_BINARY_DIR}/MahinaConfig.cmake"
@@ -732,7 +742,7 @@ configure_package_config_file(
     # Every variable the .in file wraps in @PACKAGE_...@ has to be listed here.
     # An omitted one expands to nothing, and the set_and_check() around it turns
     # that into a FATAL_ERROR in the consumer's find_package(Mahina).
-    PATH_VARS CMAKE_INSTALL_LIBDIR CMAKE_INSTALL_DATADIR
+    PATH_VARS CMAKE_INSTALL_LIBDIR CMAKE_INSTALL_DATADIR CMAKE_INSTALL_INCLUDEDIR
 )
 
 write_basic_package_version_file(
@@ -755,8 +765,8 @@ endif()
 
 # ── MahinaExtras (optional C++ extensions) ───────────────────────────────────
 # Provides SyntaxHighlighter and other native-backed QML types.
-# Enable with -DMAHINA_EXTRAS=ON to build the C++ companion library.
-option(MAHINA_EXTRAS "Build MahinaExtras (C++ companion library)" OFF)
+# Enable with -DMAHINA_EXTRAS=ON to build the C++ companion library (the
+# option itself is declared at the top, for MahinaConfig.cmake).
 if(MAHINA_EXTRAS)
     add_subdirectory(extras)
 endif()
