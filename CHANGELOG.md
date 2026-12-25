@@ -5,7 +5,7 @@ All notable changes to Mahina are documented here.
 Entry prefixes: **New** (new component or asset), **Feat** (new capability on an
 existing component), **Fix** (bug fix), **Break** (breaking change), **Docs**.
 
-## Unreleased
+## 0.45.28
 
 - **Feat** `FileManager` takes a `model`: any `QAbstractItemModel` (or a `ListModel`) whose roles are named like the keys of `fileEntries` — `name`, `type`, `size`, `modified`, plus optional `icon`, `iconSource` and `iconColor`. Rows stay in the model and only the visible ones get a delegate, so a real folder of thousands of files no longer has to be copied into a JS array and re-sorted on every change. With a model, sorting and hidden files are the model's job: `sortField`, `sortAscending` and `showHidden` still change from the view (a header click, the eye button), and the new `sortRequested(field, ascending)` says so. `fileEntries` keeps working as before for small fixed lists, and the view still sorts and filters those itself
 - **Feat** `FileManager` has an icon view, `viewMode: FileManager.ViewMode.Icons`, next to the list (`ViewMode.List`, the default), and a toolbar button to switch. `showToolbar: false` hides the breadcrumb bar for apps that draw their own
