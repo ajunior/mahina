@@ -148,6 +148,13 @@ walking the Qt-generated properties on real Qt QML module targets, and an instal
 Mahina is a set of hand-written `IMPORTED` targets it cannot see. Linking
 `Mahina::Mahina Mahina::Mahinaplugin` and calling it leaves the plugin
 uninitialised, and the app dies at startup with `module "Mahina" is not installed`.
+
+Installed with `-DMAHINA_EXTRAS=ON`, the package also has
+[MahinaExtras](#mahinaextras), always static: link `Mahina::Extras` (the library,
+its QML plugin and the import shim) to `import MahinaExtras` in QML, or
+`Mahina::ExtrasLibrary` alone to use its C++ classes, as with `QML_FOREIGN`.
+`MAHINA_EXTRAS` in the package tells whether it is there. The install also puts
+Inter in `share/fonts/Mahina`, for programs that find fonts through fontconfig.
 `Mahina::All` is the one path that works.
 
 Then add the QML import path at runtime:
