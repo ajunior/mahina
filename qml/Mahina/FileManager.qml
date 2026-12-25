@@ -57,6 +57,9 @@ Item {
     property var    model:         null
     property int    viewMode:      FileManager.ViewMode.List
     property bool   showToolbar:   true
+    // The rounded, bordered box. false for a FileManager that fills a
+    // window (or a pane with its own edges): square corners, no border.
+    property bool   framed:        true
     property string sortField:     "name"
     property bool   sortAscending: true
     property bool   showHidden:    false
@@ -397,8 +400,8 @@ Item {
         anchors.fill: parent
         color:  Theme.surface
         border.color: root.activeFocus ? Theme.primary : Theme.border
-        border.width: 1
-        radius: Theme.radiusMd
+        border.width: root.framed ? 1 : 0
+        radius: root.framed ? Theme.radiusMd : 0
         clip: true
 
         // Breadcrumb toolbar

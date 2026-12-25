@@ -26,6 +26,10 @@ import Mahina
 //
 //   // Pre-selected, clearable, non-searchable:
 //   ComboBox { currentIndex: 2; clearable: true; searchable: false }
+//
+// The list scrolls once it is taller than popupMaxHeight, and stays inside
+// the window. Up/Down move through it while typing; Enter picks the
+// highlighted entry (the first match until you move).
 Item {
     id: root
 
@@ -38,6 +42,8 @@ Item {
     property string helper:       ""
     property string errorText:    ""
     property bool   disabled:     false
+    // The open list scrolls past this height.
+    property real   popupMaxHeight: 280
 
     signal selectionChanged(int index, var item)
 
@@ -55,26 +61,39 @@ Item {
         return typeof _selected === "string" ? _selected : (_selected.label ?? "")
     }
 
-    // Filtered model
+    // The matching entries, as indexes into model. Kept as indexes, not
+    // items: a model built in a binding (model: list.map(...)) hands out new
+    // objects on every read, so looking an item up again by identity fails.
     property string _search: ""
-    readonly property var _filtered: {
-        var q = _search.toLowerCase()
-        if (!root.searchable || q === "") return root.model
-        return root.model.filter(function(item) {
-            var label = typeof item === "string" ? item : (item.label ?? "")
-            return label.toLowerCase().indexOf(q) >= 0
-        })
+    readonly property var _matches: {
+        const q = _search.toLowerCase()
+        const all = root.model ?? []
+        const out = []
+        for (let i = 0; i < all.length; ++i) {
+            const item = all[i]
+            const label = typeof item === "string" ? item : (item.label ?? "")
+            if (!root.searchable || q === "" || label.toLowerCase().indexOf(q) >= 0)
+                out.push(i)
+        }
+        return out
     }
 
-    // Index of item in filtered list
-    function _filteredIndex(origIdx: var): var {
-        var item = root.model[origIdx]
-        return _filtered.indexOf(item)
+    function _pick(origIdx: int) {
+        root.currentIndex = origIdx
+        root.selectionChanged(origIdx, root.model[origIdx])
+        _popup.close()
     }
 
-    // Find original index from filtered item
-    function _origIndex(filteredItem: var): var {
-        return root.model.indexOf(filteredItem)
+    function _open() {
+        root._search = ""
+        _searchInput.text = ""
+        _popup.open()
+        // Start at the selected entry, or the top.
+        const at = root._matches.indexOf(root.currentIndex)
+        _list.currentIndex = at
+        _list.positionViewAtIndex(Math.max(at, 0), ListView.Contain)
+        if (root.searchable) _searchInput.forceActiveFocus()
+        else _list.forceActiveFocus()
     }
 
     ColumnLayout {
@@ -108,12 +127,7 @@ Item {
                 anchors.fill: parent
                 cursorShape:  Qt.PointingHandCursor
                 enabled:      !root.disabled
-                onClicked: {
-                    root._search = ""
-                    _searchInput.text = ""
-                    _popup.open()
-                    if (root.searchable) _searchInput.forceActiveFocus()
-                }
+                onClicked: root._open()
             }
 
             RowLayout {
@@ -128,16 +142,17 @@ Item {
                     font.family:    Theme.fontFamily
                     font.pixelSize: Theme.textSm
                     Layout.fillWidth: true
-                    onTextChanged:  root._search = text
+                    onTextChanged: {
+                        root._search = text
+                        _list.currentIndex = -1
+                        _list.positionViewAtBeginning()
+                    }
 
                     Keys.onEscapePressed: _popup.close()
-                    Keys.onReturnPressed: {
-                        if (root._filtered.length > 0) {
-                            root.currentIndex = root._origIndex(root._filtered[0])
-                            root.selectionChanged(root.currentIndex, root._filtered[0])
-                            _popup.close()
-                        }
-                    }
+                    Keys.onDownPressed: _list.currentIndex = Math.min(_list.currentIndex + 1, _list.count - 1)
+                    Keys.onUpPressed:   _list.currentIndex = Math.max(_list.currentIndex - 1, 0)
+                    Keys.onReturnPressed: _list.pickCurrent()
+                    Keys.onEnterPressed:  _list.pickCurrent()
                 }
 
                 // Display value (visible when popup closed or non-searchable)
@@ -211,6 +226,11 @@ Item {
         y:           _trigger.height + Theme.sp1
         x:           0
         width:       _trigger.width
+        height:      Math.min(root.popupMaxHeight, _list.contentHeight + topPadding + bottomPadding
+                              + (root._matches.length === 0 ? 48 : 0))
+        // Keeps the list inside the window: it moves up or shrinks (and
+        // scrolls) rather than running off the bottom.
+        margins:     Theme.sp2
         padding:     Theme.sp1
         closePolicy: QQC.Popup.CloseOnEscape | QQC.Popup.CloseOnPressOutside
         focus:       !root.searchable
@@ -225,67 +245,76 @@ Item {
             border.width: 1
         }
 
-        contentItem: Column {
-            // Empty state
-            Item {
-                visible: root._filtered.length === 0
-                width:   _popup.width - Theme.sp2
-                height:  48
-                Text {
-                    anchors.centerIn: parent
-                    text:           "No results"
-                    color:          Theme.textDisabled
-                    font.family:    Theme.fontFamily
-                    font.pixelSize: Theme.textSm
-                }
+        contentItem: ListView {
+            id: _list
+
+            clip:            true
+            model:           root._matches
+            boundsBehavior:  Flickable.StopAtBounds
+            keyNavigationEnabled: true
+            highlightMoveDuration: 0
+            QQC.ScrollBar.vertical: QQC.ScrollBar { policy: QQC.ScrollBar.AsNeeded }
+
+            // Enter: the highlighted entry, or the first match.
+            function pickCurrent() {
+                if (count === 0) return
+                root._pick(root._matches[currentIndex >= 0 ? currentIndex : 0])
             }
 
-            Repeater {
-                model: root._filtered
+            Keys.onReturnPressed: pickCurrent()
+            Keys.onEnterPressed:  pickCurrent()
+            Keys.onEscapePressed: _popup.close()
 
-                delegate: Rectangle {
-                    id: _rq1
-                    required property var modelData
-                    required property int index
+            // Empty state
+            Text {
+                visible:          root._matches.length === 0
+                anchors.centerIn: parent
+                text:             "No results"
+                color:            Theme.textDisabled
+                font.family:      Theme.fontFamily
+                font.pixelSize:   Theme.textSm
+            }
 
-                    readonly property string _label: typeof modelData === "string" ? modelData : (modelData.label ?? "")
-                    readonly property bool   _sel:   root._origIndex(modelData) === root.currentIndex
+            delegate: Rectangle {
+                id: _rq1
+                required property var modelData   // index into root.model
+                required property int index
 
-                    width:  _popup.width - Theme.sp2
-                    height: 36; radius: Theme.radiusSm
-                    color:  _sel ? Theme.primarySubtle
-                          : _rH.hovered ? Theme.hover
-                          : "transparent"
-                    Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-                    HoverHandler { id: _rH }
+                readonly property var    _item:  root.model[modelData]
+                readonly property string _label: typeof _item === "string" ? _item : (_item?.label ?? "")
+                readonly property bool   _sel:   modelData === root.currentIndex
+                readonly property bool   _hot:   ListView.isCurrentItem
 
-                    RowLayout {
-                        anchors { fill: parent; leftMargin: Theme.sp3; rightMargin: Theme.sp3 }
+                width:  ListView.view.width
+                height: 36; radius: Theme.radiusSm
+                color:  _sel ? Theme.primarySubtle
+                      : _rH.hovered || _hot ? Theme.hover
+                      : "transparent"
+                Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+                HoverHandler { id: _rH }
 
-                        Text {
-                            text:             _rq1._label
-                            color:            _rq1._sel ? Theme.primary : Theme.textPrimary
-                            font.family:      Theme.fontFamily
-                            font.pixelSize:   Theme.textSm
-                            font.weight:      _rq1._sel ? Theme.weightMedium : Theme.weightRegular
-                            Layout.fillWidth: true
-                        }
+                RowLayout {
+                    anchors { fill: parent; leftMargin: Theme.sp3; rightMargin: Theme.sp3 }
 
-                        Icon {
-                            visible: _rq1._sel
-                            name:    Icons.check; size: 14; color: Theme.primary
-                        }
+                    Text {
+                        text:             _rq1._label
+                        elide:            Text.ElideRight
+                        color:            _rq1._sel ? Theme.primary : Theme.textPrimary
+                        font.family:      Theme.fontFamily
+                        font.pixelSize:   Theme.textSm
+                        font.weight:      _rq1._sel ? Theme.weightMedium : Theme.weightRegular
+                        Layout.fillWidth: true
                     }
 
-                    MouseArea {
-                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            var origIdx = root._origIndex(_rq1.modelData)
-                            root.currentIndex = origIdx
-                            root.selectionChanged(origIdx, _rq1.modelData)
-                            _popup.close()
-                        }
+                    Icon {
+                        visible: _rq1._sel
+                        name:    Icons.check; size: 14; color: Theme.primary
                     }
+                }
+
+                MouseArea {
+                    anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                    onClicked:    root._pick(_rq1.modelData)
                 }
             }
         }
