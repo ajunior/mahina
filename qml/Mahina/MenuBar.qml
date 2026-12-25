@@ -38,7 +38,7 @@ Item {
                 required property int index
 
                 width:  _mbLbl.implicitWidth + 20
-                height: parent.height
+                height: _mbRow.height
 
                 readonly property bool isActive: root.activeMenu === index
 
@@ -87,7 +87,9 @@ Item {
                                 id: _rq2
                                 required property var  modelData
                                 required property int  index
-                                width:  parent.width
+                                // Not parent.width: a Repeater makes the
+                                // delegate before giving it a parent.
+                                width:  _dropCol.width
                                 height: modelData.separator ? 9 : 30
 
                                 // Normal item
