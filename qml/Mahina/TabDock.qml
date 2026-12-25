@@ -2,15 +2,18 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Mahina
 
-// Closable, reorderable tab bar with overflow "+N" menu.
+// Closable, reorderable tab bar with overflow "+N" menu. A tab with
+// `modified: true` shows a dot after its label (unsaved changes).
 //
 // Usage:
 //   TabDock {
 //       tabItems: [
 //           { id: "home",  label: "Home",       closable: false },
 //           { id: "docs",  label: "Docs",        closable: true  },
-//           { id: "api",   label: "API Ref",     closable: true  },
+//           { id: "api",   label: "API Ref",     closable: true, modified: true },
 //       ]
+//       addable: true                       // a "+" after the tabs
+//       onAddClicked: newTab()
 //       onTabSelected: (idx) => loadTab(idx)
 //       onTabClosed:   (idx) => removetab(idx)
 //   }
@@ -20,9 +23,11 @@ Item {
     property var tabItems:   []
     property int activeTab:  0
     property int maxVisible: 6
+    property bool addable:   false
 
     signal tabSelected(int idx)
     signal tabClosed(int idx)
+    signal addClicked()
 
     implicitWidth:  400
     implicitHeight: 38
@@ -44,7 +49,7 @@ Item {
                 id: _rq1
                 required property var  modelData
                 required property int  index
-                width:  _tabLabel.implicitWidth + 28 + (modelData.closable ? 20 : 0)
+                width:  _tabLabel.implicitWidth + 28 + (modelData.closable ? 20 : 0) + (modelData.modified ? 13 : 0)
                 height: parent.height
 
                 readonly property bool isActive: index === root.activeTab
@@ -83,6 +88,14 @@ Item {
                             font.pixelSize: Theme.textSm
                             font.weight:    _rq1.isActive ? Font.Medium : Font.Normal
                             Behavior on color { ColorAnimation { duration: 100 } }
+                        }
+
+                        // Unsaved changes
+                        Rectangle {
+                            visible: _rq1.modelData.modified || false
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 7; height: 7; radius: 3.5
+                            color: Theme.error
                         }
 
                         Rectangle {
@@ -126,6 +139,29 @@ Item {
             MouseArea {
                 anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                 onClicked: root.showOverflow = !root.showOverflow
+            }
+        }
+
+        // "+" (new tab)
+        Rectangle {
+            visible: root.addable
+            width:  30
+            height: parent.height
+            color:  _addH.hovered ? Theme.hover : "transparent"
+            Behavior on color { ColorAnimation { duration: 100 } }
+            HoverHandler { id: _addH }
+
+            Text {
+                anchors.centerIn: parent
+                text:           Icons.plus
+                color:          Theme.textSecondary
+                font.family:    "Phosphor"
+                font.pixelSize: 15
+            }
+
+            MouseArea {
+                anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                onClicked: root.addClicked()
             }
         }
     }
@@ -180,9 +216,11 @@ Item {
         MouseArea { anchors.fill: parent; onClicked: {} }
     }
 
+    // Clicking anywhere else closes the overflow menu. It covers the window
+    // only while open (and so never sits in the parent's layout).
     MouseArea {
         visible: root.showOverflow
-        parent: root.parent
+        parent: root.showOverflow && root.Window.contentItem ? root.Window.contentItem : root
         anchors.fill: parent
         z: -1
         onClicked: root.showOverflow = false

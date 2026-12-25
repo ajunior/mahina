@@ -5,7 +5,7 @@ import Mahina
 // Icon/action toolbar with separators and optional labels.
 //
 // Action object fields (all optional except icon or separator):
-//   icon:      string   — icon glyph from Icons.*
+//   icon:      string   — icon glyph from Icons.* (drawn in the Phosphor font)
 //   label:     string   — text shown when showLabels is true
 //   variant:   string   — "" | "primary" | "danger"  (default: "")
 //   visible:   bool     — conditionally hide an action  (default: true)
@@ -108,8 +108,8 @@ Item {
                             id:             _tbActIcon
                             text:           _del.modelData.icon || ""
                             color:          _btn._fg
-                            font.family:    Theme.fontFamily
-                            font.pixelSize: Theme.textBase
+                            font.family:    "Phosphor"
+                            font.pixelSize: Theme.textBase + 2
                             Behavior on color { ColorAnimation { duration: 80 } }
                         }
 
