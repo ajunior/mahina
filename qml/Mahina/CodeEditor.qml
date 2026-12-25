@@ -3,7 +3,8 @@ import QtQuick
 import QtQuick.Controls.Basic as QQC
 import Mahina
 
-Item {
+// Focus goes to the text: editor.forceActiveFocus() puts the caret there.
+FocusScope {
     id: root
 
     property string code:            ""
@@ -18,6 +19,11 @@ Item {
     property color  backgroundColor:    Theme.surface
     property bool  highlightCurrentLine: false
     property real  lineHeight:           1.0
+    // Long lines wrap at the edge instead of scrolling sideways. Line
+    // numbers stay on the first row of each line.
+    property bool   wordWrap:        false
+    // Shown while the text is empty; "" for none.
+    property string placeholderText: "// Start typing…"
 
     // A frame of its own is right when this sits on a page by itself and
     // wrong inside a SplitPane, where the divider already draws that line:
@@ -36,6 +42,11 @@ Item {
     readonly property alias cursorRectangle: _edit.cursorRectangle
     readonly property alias selectedText:    _edit.selectedText
     readonly property alias selectionStart:  _edit.selectionStart
+    readonly property alias selectionEnd:    _edit.selectionEnd
+    readonly property alias canUndo:         _edit.canUndo
+    readonly property alias canRedo:         _edit.canRedo
+    // Lines of text (not wrapped rows).
+    readonly property int   lineCount:       _lineStarts.length
 
     // Set by QueryEditor when the completion popup is open so key events route there
     property bool completionActive: false
@@ -56,6 +67,55 @@ Item {
     function insertAtCursor(text: var): void {
         _edit.insert(_edit.cursorPosition, text)
         _edit.forceActiveFocus()
+    }
+
+    // The edit actions, for an app's Edit menu. The text keeps its undo
+    // history; each one leaves the focus in the editor.
+    function undo(): void      { _edit.undo();      _edit.forceActiveFocus() }
+    function redo(): void      { _edit.redo();      _edit.forceActiveFocus() }
+    function cut(): void       { _edit.cut();       _edit.forceActiveFocus() }
+    function copy(): void      { _edit.copy();      _edit.forceActiveFocus() }
+    function paste(): void     { _edit.paste();     _edit.forceActiveFocus() }
+    function selectAll(): void { _edit.selectAll(); _edit.forceActiveFocus() }
+    // Moves the caret to the start of a line (1-based) and scrolls to it.
+    function goToLine(line: int): void {
+        const i = Math.max(0, Math.min(line - 1, _lineStarts.length - 1))
+        _edit.cursorPosition = _lineStarts[i]
+        _edit.forceActiveFocus()
+    }
+    // Moves the caret to a position in the text and scrolls to it.
+    function goToPosition(position: int): void {
+        _edit.cursorPosition = Math.max(0, Math.min(position, _edit.length))
+        _edit.forceActiveFocus()
+    }
+    // Keeps the caret in view: called as it moves, and by hosts after they
+    // set the text.
+    function ensureCursorVisible(): void {
+        const r = _edit.cursorRectangle
+        if (r.y < _codeFlick.contentY)
+            _codeFlick.contentY = Math.max(0, r.y - Theme.sp2)
+        else if (r.y + r.height > _codeFlick.contentY + _codeFlick.height)
+            _codeFlick.contentY = r.y + r.height - _codeFlick.height + Theme.sp2
+        if (!root.wordWrap) {
+            if (r.x < _codeFlick.contentX)
+                _codeFlick.contentX = Math.max(0, r.x - Theme.sp6)
+            else if (r.x + r.width > _codeFlick.contentX + _codeFlick.width)
+                _codeFlick.contentX = r.x + r.width - _codeFlick.width + Theme.sp6
+        }
+    }
+
+    // Where each line starts in the text: the gutter numbers lines, not the
+    // rows wrapping makes, and only draws the ones in view.
+    property var _lineStarts: [0]
+    function _scanLines(): void {
+        const t = _edit.text
+        const starts = [0]
+        let i = t.indexOf("\n")
+        while (i >= 0) {
+            starts.push(i + 1)
+            i = t.indexOf("\n", i + 1)
+        }
+        _lineStarts = starts
     }
 
     function replaceRange(from: var, to: var, text: var): void {
@@ -188,7 +248,15 @@ Item {
     implicitHeight: 320
 
     readonly property int _iconSlotW: lineDecorations.length > 0 ? 20 : 0
-    readonly property int _gutterW:   (lineNumbers ? 48 : 0) + _iconSlotW
+    TextMetrics {
+        id:   _digitMetrics
+        text: "0"
+        font { family: root.fontFamily; pixelSize: root.fontSize }
+    }
+
+    // Room for the widest line number (more digits, a wider gutter).
+    readonly property int _numberW:   Math.max(32, Math.ceil(_digitMetrics.advanceWidth * String(_lineStarts.length).length) + 4)
+    readonly property int _gutterW:   (lineNumbers ? _numberW + 16 : 0) + _iconSlotW
 
     readonly property var _decorationMap: {
         var m = {}
@@ -234,85 +302,96 @@ Item {
                 color:   Theme.panel
                 Rectangle { width: 1; color: Theme.border; anchors { right: parent.right; top: parent.top; bottom: parent.bottom } }
 
-                Flickable {
-                    id:            _gutterFlick
+                ListView {
+                    id:            _gutterList
                     anchors.fill:  parent
-                    contentY:      _codeFlick.contentY
-                    contentHeight: _codeFlick.contentHeight
                     interactive:   false
                     clip:          true
+                    // Follows the text: the same scroll, the same top padding.
+                    contentY:      _codeFlick.contentY - Theme.sp3
+                    topMargin:     Theme.sp3
+                    model:         root._lineStarts.length
+                    // Rows are only made for the lines in view; their height
+                    // comes from the text (a wrapped line is taller).
+                    reuseItems:    true
+                    // A model change can move the list on its own, which
+                    // drops the binding above: put it back.
+                    onCountChanged: contentY = Qt.binding(() => _codeFlick.contentY - Theme.sp3)
 
-                    Column {
-                        width:      parent.width
-                        topPadding: Theme.sp3
+                    delegate: Item {
+                        id:    _dRow
+                        required property int index
+                        readonly property real _rowH: _edit.cursorRectangle.height > 0 ? _edit.cursorRectangle.height : 20
+                        width:  root._gutterW
+                        height: {
+                            if (!root.wordWrap) return _rowH
+                            const starts = root._lineStarts
+                            const top = _edit.positionToRectangle(starts[_dRow.index]).y
+                            const next = _dRow.index + 1 < starts.length
+                                ? _edit.positionToRectangle(starts[_dRow.index + 1]).y
+                                : _edit.contentHeight - _edit.topPadding
+                            return Math.max(_rowH, next - top)
+                        }
 
-                        Repeater {
-                            model: _edit.lineCount
-                            delegate: Item {
-                                id:    _dRow
-                                required property int index
-                                width:  root._gutterW
-                                height: _edit.cursorRectangle.height > 0 ? _edit.cursorRectangle.height : 20
+                        // Decoration icon. A decoration carrying
+                        // `spin: true` turns into a progress marker —
+                        // the gutter is where the outcome of a line
+                        // already shows, so it is where "still working"
+                        // belongs too.
+                        Icon {
+                            id: _dIcon
+                            readonly property var  dec:   root._decorationMap[_dRow.index + 1] || null
+                            readonly property bool spins: !!_dIcon.dec && _dIcon.dec.spin === true
 
-                                // Decoration icon. A decoration carrying
-                                // `spin: true` turns into a progress marker —
-                                // the gutter is where the outcome of a line
-                                // already shows, so it is where "still working"
-                                // belongs too.
-                                Icon {
-                                    id: _dIcon
-                                    readonly property var  dec:   root._decorationMap[_dRow.index + 1] || null
-                                    readonly property bool spins: !!_dIcon.dec && _dIcon.dec.spin === true
+                            visible: root._iconSlotW > 0 && !!_dIcon.dec && !_dIcon.spins
+                            anchors { left: parent.left; leftMargin: 3; verticalCenter: parent.verticalCenter }
+                            name:  (_dIcon.dec || {}).icon  || ""
+                            color: (_dIcon.dec || {}).color || Theme.textDisabled
+                            size:  13
+                        }
 
-                                    visible: root._iconSlotW > 0 && !!_dIcon.dec && !_dIcon.spins
-                                    anchors { left: parent.left; leftMargin: 3; verticalCenter: parent.verticalCenter }
-                                    name:  (_dIcon.dec || {}).icon  || ""
-                                    color: (_dIcon.dec || {}).color || Theme.textDisabled
-                                    size:  13
-                                }
+                        // The spinning one is an icon of its own rather
+                        // than a rotation applied to the one above. An
+                        // animator writes the angle it stopped at back
+                        // to the property, and it does so after any
+                        // handler that reacts to it stopping — so the
+                        // icon cannot be shared: the check mark that
+                        // replaces the spinner would arrive frozen at
+                        // 37°, which reads as a rendering fault rather
+                        // than a result. Kept apart, that leftover
+                        // angle lands on an item that is hidden by then.
+                        Icon {
+                            id: _dSpin
+                            visible: root._iconSlotW > 0 && _dIcon.spins
+                            anchors { left: parent.left; leftMargin: 3; verticalCenter: parent.verticalCenter }
+                            name:  (_dIcon.dec || {}).icon  || ""
+                            color: (_dIcon.dec || {}).color || Theme.textDisabled
+                            size:  13
 
-                                // The spinning one is an icon of its own rather
-                                // than a rotation applied to the one above. An
-                                // animator writes the angle it stopped at back
-                                // to the property, and it does so after any
-                                // handler that reacts to it stopping — so the
-                                // icon cannot be shared: the check mark that
-                                // replaces the spinner would arrive frozen at
-                                // 37°, which reads as a rendering fault rather
-                                // than a result. Kept apart, that leftover
-                                // angle lands on an item that is hidden by then.
-                                Icon {
-                                    id: _dSpin
-                                    visible: root._iconSlotW > 0 && _dIcon.spins
-                                    anchors { left: parent.left; leftMargin: 3; verticalCenter: parent.verticalCenter }
-                                    name:  (_dIcon.dec || {}).icon  || ""
-                                    color: (_dIcon.dec || {}).color || Theme.textDisabled
-                                    size:  13
-
-                                    RotationAnimator on rotation {
-                                        running:  _dSpin.visible
-                                        from:     0
-                                        to:       360
-                                        duration: 800
-                                        loops:    Animation.Infinite
-                                    }
-                                }
-
-                                // Line number
-                                Text {
-                                    visible:             root.lineNumbers
-                                    anchors {
-                                        right:          parent.right
-                                        rightMargin:    8
-                                        verticalCenter: parent.verticalCenter
-                                    }
-                                    width:               44
-                                    horizontalAlignment: Text.AlignRight
-                                    text:                (_dRow.index + 1).toString()
-                                    color:               Theme.textDisabled
-                                    font { family: root.fontFamily; pixelSize: root.fontSize }
-                                }
+                            RotationAnimator on rotation {
+                                running:  _dSpin.visible
+                                from:     0
+                                to:       360
+                                duration: 800
+                                loops:    Animation.Infinite
                             }
+                        }
+
+                        // Line number
+                        Text {
+                            visible:             root.lineNumbers
+                            anchors {
+                                right:          parent.right
+                                rightMargin:    8
+                                top:            parent.top
+                            }
+                            height:              _dRow._rowH
+                            verticalAlignment:   Text.AlignVCenter
+                            width:               root._numberW
+                            horizontalAlignment: Text.AlignRight
+                            text:                (_dRow.index + 1).toString()
+                            color:               Theme.textDisabled
+                            font { family: root.fontFamily; pixelSize: root.fontSize }
                         }
                     }
                 }
@@ -323,7 +402,7 @@ Item {
                 id:            _codeFlick
                 width:         parent.width - root._gutterW
                 height:        parent.height
-                contentWidth:  _edit.contentWidth + Theme.sp6
+                contentWidth:  root.wordWrap ? width : _edit.contentWidth + Theme.sp6
                 contentHeight: _edit.contentHeight + Theme.sp6
                 clip:          true
                 QQC.ScrollBar.vertical:   QQC.ScrollBar { policy: QQC.ScrollBar.AsNeeded }
@@ -331,7 +410,8 @@ Item {
 
                 TextEdit {
                     id:            _edit
-                    width:         Math.max(_codeFlick.width, _codeFlick.contentWidth)
+                    focus:         true
+                    width:         root.wordWrap ? _codeFlick.width : Math.max(_codeFlick.width, _codeFlick.contentWidth)
                     padding:       Theme.sp3
                     text:          root.code
                     color:         Theme.textPrimary
@@ -340,11 +420,16 @@ Item {
                         pixelSize: root.fontSize
                         weight:    root.fontWeight
                     }
-                    wrapMode:   TextEdit.NoWrap
+                    wrapMode:   root.wordWrap ? TextEdit.Wrap : TextEdit.NoWrap
                     readOnly:      root.readOnly
                     selectByMouse: true
 
-                    onTextChanged: root.code = text
+                    onTextChanged: {
+                        root.code = text
+                        root._scanLines()
+                    }
+                    onCursorRectangleChanged: if (activeFocus) root.ensureCursorVisible()
+                    Component.onCompleted: root._scanLines()
 
                     Keys.onPressed: (e) => {
                         if (root.completionActive) {
@@ -391,8 +476,8 @@ Item {
                     }
 
                     Text {
-                        visible: _edit.text === ""
-                        text:    "// Start typing…"
+                        visible: _edit.text === "" && root.placeholderText !== ""
+                        text:    root.placeholderText
                         color:   Theme.textDisabled
                         font:    _edit.font
                         x:       Theme.sp3; y: Theme.sp3

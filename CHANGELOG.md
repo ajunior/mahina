@@ -5,6 +5,19 @@ All notable changes to Mahina are documented here.
 Entry prefixes: **New** (new component or asset), **Feat** (new capability on an
 existing component), **Fix** (bug fix), **Break** (breaking change), **Docs**.
 
+## Unreleased
+
+- **Feat** `CodeEditor.wordWrap` wraps long lines at the editor's width (off by default, as before). The line numbers follow: a wrapped line's number sits on its first row and the next number moves down
+- **Feat** `CodeEditor` has an edit API for menus and toolbars: `undo()`, `redo()`, `cut()`, `copy()`, `paste()`, `selectAll()`, with `canUndo`, `canRedo` and `selectionEnd`; `goToLine(line)` and `goToPosition(position)` move the caret and scroll to it, and `lineCount` says how many lines there are
+- **Feat** `CodeEditor.placeholderText` sets the hint shown while empty (it was always "// Start typing…"; pass "" for none)
+- **Fix** The `CodeEditor` view follows the caret: typing or moving past the bottom or the right edge scrolls the text instead of leaving the caret out of sight
+- **Fix** A `CodeEditor` with a large file stays usable: the line numbers were one item per line, all made up front (a 50,000-line file made 50,000 items); now only the lines in view get one. The gutter also widens with the number of digits, where 5-digit numbers ran past its left edge
+- **Fix** `CodeEditor` takes focus into its text. It was a plain `Item`, so `forceActiveFocus()` focused the wrapper and typing went nowhere; it is a `FocusScope` now
+- **Feat** `TabDock` tabs take `modified: true`, drawn as a dot after the label (unsaved changes), and `addable: true` adds a "+" after the tabs that fires `addClicked()`
+- **Fix** `TabDock` no longer puts its click-away area in the parent's layout (Qt warned "Detected anchors on an item that is managed by a layout"); it covers the window only while the overflow menu is open
+- **Fix** `ToolBar` draws its icons in the Phosphor font. They were drawn in the text font, which shows the glyphs as empty boxes or stray characters
+- **Docs** `CodeEditor` lists the new properties and methods; the `TabDock` example used properties and signals it never had (`tabs`, `onTabMoved`) and shows the real API now
+
 ## 0.45.29
 
 - **Fix** Clicking an entry in a `ComboBox` picks it. The list found the clicked entry again by looking the object up in `model` (`model.indexOf(item)`), and a model built in a binding, such as `model: layouts.map(l => ({ value: l.id, label: l.name }))`, hands out new objects every time it is read, so the lookup gave -1: the click "chose" index -1 and `selectionChanged` reported nothing usable. The same lookup marked the selected row, so every row of such a model showed the check mark while nothing was selected. The filter now keeps indexes into `model`, so clicks, Enter and the check mark go by position
