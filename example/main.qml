@@ -4867,6 +4867,7 @@ Window {
                             Text { text: "FileManager"; color: Theme.textSecondary; font.family: Theme.fontFamily; font.pixelSize: Theme.textSm }
                             FileManager {
                                 width: parent.width - Theme.sp6 * 2; height: 300
+                                viewMode: FileManager.ViewMode.Icons
                                 currentPath: "/home/user/projects"
                                 fileEntries: [
                                     { name: "glow",       type: "dir",  size: 0,       modified: "2026-06-18" },
@@ -4878,6 +4879,8 @@ Window {
                                 ]
                                 onFileActivated:  (n) => toaster.show("Open: " + n, Toaster.Type.Info, 800)
                                 onDirectoryChanged:(p) => toaster.show("cd: " + p, Toaster.Type.Info, 800)
+                                onRenameRequested: (from, to) => toaster.show("Rename: " + from + " → " + to, Toaster.Type.Info, 800)
+                                onDeleteRequested: (names) => toaster.show("Delete: " + names.join(", "), Toaster.Type.Info, 800)
                             }
     
                             // ── CronEditor ──────────────────────────────────────
