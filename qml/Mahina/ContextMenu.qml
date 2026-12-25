@@ -23,12 +23,35 @@ import Mahina
 //
 // Null entries in model render as horizontal dividers.
 // Item shape: { label, icon?, shortcut?, danger?, disabled? }
+//
+// Opened from code with popup(x, y), in the anchor's coordinates; for a menu
+// that only opens that way (FileManager's contextMenuRequested, a "…"
+// button), set openOnRightClick: false so it does not catch right-clicks:
+//
+//   FileManager {
+//       id: files
+//       onContextMenuRequested: (names, x, y) => menu.popup(x, y)
+//   }
+//   ContextMenu { id: menu; anchor: files; openOnRightClick: false; model: … }
 Item {
     id: root
 
     property Item   anchor:  parent
     property var    model:   []
     property real   menuWidth: 220
+    // Open on a right-click over the anchor. Off for menus opened only
+    // through popup().
+    property bool   openOnRightClick: true
+
+    // Opens the menu at x, y in the anchor's coordinates (its top-left
+    // corner there), kept inside the window.
+    function popup(x: real, y: real) {
+        _popup.x = x
+        _popup.y = y
+        _popup.open()
+    }
+    function close() { _popup.close() }
+    readonly property bool opened: _popup.opened
 
     signal triggered(int index, var item)
 
@@ -53,15 +76,13 @@ Item {
                 onClicked: (mouse) => {
                     if (mouse.button === Qt.RightButton) {
                         root.opening(mouse.x, mouse.y)
-                        _popup.x = mouse.x
-                        _popup.y = mouse.y
-                        _popup.open()
+                        root.popup(mouse.x, mouse.y)
                         mouse.accepted = true
                     }
                 }
             }
         }
-        active: root.anchor !== null
+        active: root.anchor !== null && root.openOnRightClick
     }
 
     // ── Popup ─────────────────────────────────────────────────────────────────
@@ -72,6 +93,8 @@ Item {
         width:       root.menuWidth
         closePolicy: QQC.Popup.CloseOnEscape | QQC.Popup.CloseOnPressOutside
         focus:       true
+        // Flips back inside the window near its right or bottom edge.
+        margins:     Theme.sp1
 
         enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.durationFast } }
         exit:  Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Theme.durationFast } }

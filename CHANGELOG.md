@@ -5,6 +5,15 @@ All notable changes to Mahina are documented here.
 Entry prefixes: **New** (new component or asset), **Feat** (new capability on an
 existing component), **Fix** (bug fix), **Break** (breaking change), **Docs**.
 
+## Unreleased
+
+- **Fix** Clicking an entry in a `ComboBox` picks it. The list found the clicked entry again by looking the object up in `model` (`model.indexOf(item)`), and a model built in a binding, such as `model: layouts.map(l => ({ value: l.id, label: l.name }))`, hands out new objects every time it is read, so the lookup gave -1: the click "chose" index -1 and `selectionChanged` reported nothing usable. The same lookup marked the selected row, so every row of such a model showed the check mark while nothing was selected. The filter now keeps indexes into `model`, so clicks, Enter and the check mark go by position
+- **Fix** A `ComboBox` list scrolls. It was a plain column as tall as all its entries, so a long list ran off the bottom of the window and the entries past the edge could not be reached; it is a `ListView` now, at most `popupMaxHeight` tall (280 by default), with a scroll bar, and it stays inside the window. Up and Down move through it while typing, and Enter picks the highlighted entry, or the first match as before
+- **Feat** `ContextMenu.popup(x, y)` opens the menu from code, at a point in the anchor's coordinates, and `close()` and `opened` go with it. Before, a menu opened only on a right-click over its anchor, so `FileManager`'s `contextMenuRequested(names, x, y)` had no menu to open (the docs already showed `menu.popup(x, y)`). `openOnRightClick: false` makes a menu that opens only from code. The menu now stays inside the window near the right and bottom edges
+- **Fix** A `SearchInput` takes focus into its field. It was a plain `Item`, so `forceActiveFocus()` from a shortcut (Ctrl+F) focused the wrapper and typing went nowhere; it is a `FocusScope` now, so `forceActiveFocus()` and `focus: true` put the caret in the field. `selectAll()` selects the text
+- **Feat** `FileManager.framed: false` drops the rounded border, for a file view that fills a window or a pane with its own edges. Defaults to `true`, so existing views are unchanged
+- **Docs** The `ComboBox` and `ContextMenu` examples used properties and signal arguments those components never had (`editable`, `onAccepted`, `onTriggered: function(action)`); they show the real API now
+
 ## 0.45.28
 
 - **Feat** `FileManager` takes a `model`: any `QAbstractItemModel` (or a `ListModel`) whose roles are named like the keys of `fileEntries` — `name`, `type`, `size`, `modified`, plus optional `icon`, `iconSource` and `iconColor`. Rows stay in the model and only the visible ones get a delegate, so a real folder of thousands of files no longer has to be copied into a JS array and re-sorted on every change. With a model, sorting and hidden files are the model's job: `sortField`, `sortAscending` and `showHidden` still change from the view (a header click, the eye button), and the new `sortRequested(field, ascending)` says so. `fileEntries` keeps working as before for small fixed lists, and the view still sorts and filters those itself

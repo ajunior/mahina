@@ -9,7 +9,10 @@ import Mahina
 // Usage:
 //   SearchInput { placeholder: "Search people…"; onTextChanged: filter(text) }
 //   SearchInput { text: q; onCleared: q = "" }
-Item {
+//
+// Focus goes to the field: searchInput.forceActiveFocus() (a Ctrl+F
+// shortcut, say) puts the caret in it, and `focus: true` works too.
+FocusScope {
     id: root
 
     // ── API ──────────────────────────────────────────────────────────────────
@@ -23,6 +26,9 @@ Item {
     readonly property bool hasError: errorText !== ""
 
     signal cleared()
+
+    // Selects the text, so typing replaces the last search.
+    function selectAll() { _field.selectAll() }
 
     // ── Layout ───────────────────────────────────────────────────────────────
     implicitWidth:  240
@@ -69,6 +75,7 @@ Item {
             // Text field
             TextField {
                 id:              _field
+                focus:           true
                 anchors {
                     left:            parent.left
                     leftMargin:      Theme.sp3 + 16 + Theme.sp2
