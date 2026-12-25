@@ -5,7 +5,7 @@ All notable changes to Mahina are documented here.
 Entry prefixes: **New** (new component or asset), **Feat** (new capability on an
 existing component), **Fix** (bug fix), **Break** (breaking change), **Docs**.
 
-## Unreleased
+## 0.45.29
 
 - **Fix** Clicking an entry in a `ComboBox` picks it. The list found the clicked entry again by looking the object up in `model` (`model.indexOf(item)`), and a model built in a binding, such as `model: layouts.map(l => ({ value: l.id, label: l.name }))`, hands out new objects every time it is read, so the lookup gave -1: the click "chose" index -1 and `selectionChanged` reported nothing usable. The same lookup marked the selected row, so every row of such a model showed the check mark while nothing was selected. The filter now keeps indexes into `model`, so clicks, Enter and the check mark go by position
 - **Fix** A `ComboBox` list scrolls. It was a plain column as tall as all its entries, so a long list ran off the bottom of the window and the entries past the edge could not be reached; it is a `ListView` now, at most `popupMaxHeight` tall (280 by default), with a scroll bar, and it stays inside the window. Up and Down move through it while typing, and Enter picks the highlighted entry, or the first match as before
