@@ -5,7 +5,7 @@ All notable changes to Mahina are documented here.
 Entry prefixes: **New** (new component or asset), **Feat** (new capability on an
 existing component), **Fix** (bug fix), **Break** (breaking change), **Docs**.
 
-## Unreleased
+## 0.45.31
 
 - **Fix** `MenuBar` no longer warns "TypeError: Cannot read property 'width' of null" as it makes each dropdown item: the items took their size from `parent`, which a Repeater sets only after making them. They size to the dropdown and the bar instead
 
