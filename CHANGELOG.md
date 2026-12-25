@@ -5,7 +5,7 @@ All notable changes to Mahina are documented here.
 Entry prefixes: **New** (new component or asset), **Feat** (new capability on an
 existing component), **Fix** (bug fix), **Break** (breaking change), **Docs**.
 
-## Unreleased
+## 0.45.30
 
 - **Feat** `CodeEditor.wordWrap` wraps long lines at the editor's width (off by default, as before). The line numbers follow: a wrapped line's number sits on its first row and the next number moves down
 - **Feat** `CodeEditor` has an edit API for menus and toolbars: `undo()`, `redo()`, `cut()`, `copy()`, `paste()`, `selectAll()`, with `canUndo`, `canRedo` and `selectionEnd`; `goToLine(line)` and `goToPosition(position)` move the caret and scroll to it, and `lineCount` says how many lines there are
