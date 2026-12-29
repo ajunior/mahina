@@ -85,10 +85,16 @@ Item {
     function clear(): void {
         root.lines = []
         root.markerIndex = -1
+        _flick.contentY = 0
     }
 
     function scrollToBottom(): void {
+        root._pendingScrollToBottom = true
         _flick.contentY = Math.max(0, _flick.contentHeight - _flick.height)
+        Qt.callLater(function() {
+            _flick.contentY = Math.max(0, _flick.contentHeight - _flick.height)
+            root._pendingScrollToBottom = false
+        })
     }
 
     // Mark the current end of the buffer as "read up to here".
@@ -97,6 +103,8 @@ Item {
     }
 
     // ── Internals ────────────────────────────────────────────────────────────
+
+    property bool _pendingScrollToBottom: false
 
     readonly property bool _atBottom:
         _flick.contentHeight <= _flick.height ||
@@ -591,6 +599,20 @@ Item {
             contentHeight:   _edit.implicitHeight + Theme.sp4
             boundsBehavior:  Flickable.StopAtBounds
             clip:            true
+
+            // Clamp scroll offset whenever the document shrinks (e.g. switching
+            // from a long buffer to a short query) so the viewport is never left
+            // stranded below the last line, and honour pending scrollToBottom().
+            onContentHeightChanged: {
+                var maxY = Math.max(0, contentHeight - height)
+                if (root._pendingScrollToBottom || contentY > maxY)
+                    contentY = maxY
+            }
+            onHeightChanged: {
+                var maxY = Math.max(0, contentHeight - height)
+                if (contentY > maxY)
+                    contentY = maxY
+            }
 
             QQC.ScrollBar.vertical: QQC.ScrollBar {
                 policy:      QQC.ScrollBar.AsNeeded
