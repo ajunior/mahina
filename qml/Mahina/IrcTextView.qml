@@ -36,6 +36,8 @@ Item {
     property string selfNick:        ""
     property var    highlightWords:  []      // extra words that trigger a highlight
     property bool   showTimestamps:  true
+    property string timestampFormat: "time"  // "time" | "iso" | "short" | "none"
+    property bool   showDateDividers: false  // subtle day-change header when entry.date changes
     property bool   colorNicks:      true
     property bool   parseFormatting: true    // honour mIRC \x03, \x02, \x1F … codes
     property bool   linkifyUrls:     true
@@ -44,6 +46,17 @@ Item {
     property int    markerIndex:     -1      // draw an unread marker before this line
     property color  backgroundColor: Theme.surface
     property bool   copyOnSelect:    false   // mIRC-style: selecting text copies it
+
+    // ── Opt-in modern flat layout features (all default to classic behavior) ─
+    property bool   showBorder:         true  // set false when embedded between Dividers
+    property bool   alignedColumns:     false // 3-column aligned: time | right-nick | body
+    property bool   showColumnDivider:  false // subtle 1px hairline between nick & body columns
+    property int    nickColumnWidth:    132   // width of the right-aligned nick column (px)
+    property bool   proportionalBody:   false // use Theme.fontFamily (sans) for message body
+    property bool   clickableNicks:     false // emit nickClicked() when a nick is clicked
+    property bool   styledSystemLines:  false // subtle accent on error lines (never on MOTD/notices)
+    property bool   highlightAccentBar: false // thin left accent strip on highlighted rows
+    property int    lineSpacingPx:      2     // vertical padding per row in aligned mode
 
     signal linkClicked(string url)
     signal nickClicked(string nick)
@@ -98,18 +111,39 @@ Item {
         font.pixelSize: Theme.textSm
     }
 
+    // Format the timestamp according to timestampFormat ("time"|"iso"|"short"|"none").
+    function _formatTimestamp(entry: var): var {
+        if (!root.showTimestamps || root.timestampFormat === "none")
+            return ""
+        var t = String(entry.time ?? "")
+        if (t === "") return ""
+        var d = String(entry.date ?? "")
+        if (root.timestampFormat === "iso" && d !== "")
+            return d + " " + t
+        if (root.timestampFormat === "short" && d.length === 10)
+            return d.substring(8, 10) + "/" + d.substring(5, 7) + " " + t
+        return t
+    }
+
+    function _timestampColumnWidth(): var {
+        if (root.timestampFormat === "iso") return 132
+        if (root.timestampFormat === "short") return 96
+        return 46
+    }
+
     // Characters consumed by the "[time] <nick> " prefix of a given entry.
     function _prefixChars(entry: var, kind: var): var {
         var n = 0
-        if (root.showTimestamps && (entry.time ?? "") !== "")
-            n += String(entry.time).length + 1
+        var ts = root._formatTimestamp(entry)
+        if (ts !== "")
+            n += ts.length + 1
         var nick = String(entry.nick ?? "")
         if (root._isEvent(kind))
             n += 2 + (nick !== "" ? nick.length + 1 : 0)   // glyph + space
         else if (kind === "action")
             n += 2 + nick.length + 1                        // "* nick "
         else if (kind === "notice")
-            n += nick.length + 3                            // "-nick- "
+            n += nick !== "" ? (nick.length + 3) : 0        // "-nick- " or server notice
         else if (kind === "error")
             n += 0
         else
@@ -246,7 +280,172 @@ Item {
         return out
     }
 
-    // Render one entry as a rich-text block.
+    function _rgbaHex(c: var, alpha: real): var {
+        var col = Qt.color(c)
+        var bg  = Qt.color(root.backgroundColor)
+        var r = Math.round((col.r * alpha + bg.r * (1 - alpha)) * 255)
+        var g = Math.round((col.g * alpha + bg.g * (1 - alpha)) * 255)
+        var b = Math.round((col.b * alpha + bg.b * (1 - alpha)) * 255)
+        function h(v) { return Math.max(0, Math.min(255, v)).toString(16).padStart(2, "0") }
+        return "#" + h(r) + h(g) + h(b)
+    }
+
+    function _nickHtml(nick: var, color: var, weight: var): var {
+        var escaped = root._esc(nick)
+        var style = "color:" + color + "; font-weight:" + weight + "; text-decoration:none"
+        if (root.clickableNicks && nick !== "")
+            return '<a href="irc-nick:' + encodeURIComponent(nick) + '" style="' + style + '">' +
+                   escaped + "</a>"
+        return '<span style="' + style + '">' + escaped + "</span>"
+    }
+
+    // Render one entry as a table row (alignedColumns: true).
+    function _renderAlignedRow(entry: var, idx: var): var {
+        var kind = String(entry.kind ?? "message")
+        var nick = String(entry.nick ?? "")
+        var text = String(entry.text ?? "")
+
+        var isSelf = kind === "self" ||
+                     (root.selfNick !== "" && nick.toLowerCase() === root.selfNick.toLowerCase())
+        var hit = root._isHighlight(text, kind, isSelf, nick)
+        var isError = kind === "error"
+        var isServerLine = (kind === "notice" && nick === "")
+
+        var padV = Math.max(1, Math.round(root.lineSpacingPx))
+        var bodyFont = root.proportionalBody
+                       ? "font-family:'" + Theme.fontFamily + "'; "
+                       : ""
+
+        var rowBg = ""
+        var accentCol = ""
+        if (hit) {
+            rowBg = root._rgbaHex(Theme.warning, Theme.dark ? 0.14 : 0.11)
+            if (root.highlightAccentBar) accentCol = String(Theme.warning)
+        } else if (root.styledSystemLines && isError) {
+            rowBg = root._rgbaHex(Theme.error, Theme.dark ? 0.12 : 0.08)
+            accentCol = String(Theme.error)
+        }
+
+        var bgCss = rowBg !== "" ? "background-color:" + rowBg + "; " : ""
+        var dividerCol = Theme.dark ? "#222A3A" : "#E8ECF5"
+
+        var html = ""
+        if (idx === root.markerIndex)
+            html += root._markerRow()
+
+        html += "<tr>"
+
+        // Thin 2px accent strip cell (only visible on mention highlight or error)
+        if (root.highlightAccentBar || root.styledSystemLines) {
+            html += '<td width="2" style="padding:0; background-color:' +
+                    (accentCol !== "" ? accentCol : (rowBg !== "" ? rowBg : "transparent")) +
+                    ';"></td>'
+        }
+
+        // Timestamp cell
+        var showTsCol = root.showTimestamps && root.timestampFormat !== "none"
+        if (showTsCol) {
+            var ts = root._formatTimestamp(entry)
+            var timeStr = ts !== "" ? root._esc(ts) : "&nbsp;"
+            html += '<td width="' + root._timestampColumnWidth() + '" valign="top" style="' + bgCss +
+                    'padding:' + padV + 'px 6px ' + padV + 'px 10px; ' +
+                    'color:' + Theme.textDisabled + '; font-size:' + Theme.textXs + 'px; ' +
+                    'white-space:nowrap;">' + timeStr + "</td>"
+        }
+
+        // Right-aligned nick / event symbol cell
+        var leftHtml = ""
+        if (isError) {
+            leftHtml = '<span style="color:' + Theme.error + '; font-weight:700">!</span>'
+        } else if (isServerLine) {
+            leftHtml = '<span style="color:' + Theme.textDisabled + '">-</span>'
+        } else if (root._isEvent(kind)) {
+            leftHtml = '<span style="color:' + root._kindColor(kind) + '; font-weight:700">' +
+                       root._eventGlyph(kind) + "</span>"
+        } else if (kind === "action") {
+            leftHtml = '<span style="color:' + root._nickColor(nick) + '; font-weight:700">*</span>'
+        } else if (kind === "notice") {
+            leftHtml = '<span style="color:' + Theme.warning + '; font-weight:600">-' +
+                       root._esc(nick) + "-</span>"
+        } else {
+            var pfx = String(entry.prefix ?? "")
+            if (pfx !== "")
+                leftHtml += '<span style="color:' + IrcPalette.modeColor(pfx) +
+                            '; font-weight:700">' + root._esc(pfx) + "</span>"
+            leftHtml += root._nickHtml(nick, root._nickColor(nick), isSelf ? "700" : "600")
+        }
+
+        html += '<td width="' + root.nickColumnWidth + '" align="right" valign="top" style="' +
+                bgCss + 'padding:' + padV + 'px 10px ' + padV + 'px 4px; white-space:nowrap;">' +
+                leftHtml + "</td>"
+
+        // Optional 1px subtle vertical hairline separating nicks from message body
+        if (root.showColumnDivider) {
+            html += '<td width="1" style="padding:0; background-color:' + dividerCol + ';"></td>'
+        }
+
+        // Message body cell
+        var bodyHtml = ""
+        if (root._isEvent(kind)) {
+            var ec = root._kindColor(kind)
+            if (nick !== "")
+                bodyHtml += root._nickHtml(nick, Theme.textSecondary, "600") + " "
+            bodyHtml += '<span style="color:' + (kind === "join" || kind === "part" || kind === "quit"
+                                                 ? Theme.textDisabled : ec) + '">' +
+                        root._formatCodes(text) + "</span>"
+        } else if (kind === "action") {
+            bodyHtml = root._nickHtml(nick, Theme.textPrimary, "600") + " " +
+                       '<span style="color:' + Theme.textSecondary + '; font-style:italic">' +
+                       root._formatCodes(text) + "</span>"
+        } else if (isError) {
+            bodyHtml = '<span style="color:' + Theme.error + '">' +
+                       root._formatCodes(text) + "</span>"
+        } else if (kind === "notice" && nick !== "") {
+            bodyHtml = '<span style="color:' + Theme.warning + '">' +
+                       root._formatCodes(text) + "</span>"
+        } else if (isServerLine) {
+            bodyHtml = '<span style="color:' + Theme.textSecondary + '">' +
+                       root._formatCodes(text) + "</span>"
+        } else {
+            bodyHtml = '<span style="color:' + Theme.textPrimary + '">' +
+                       root._formatCodes(text) + "</span>"
+        }
+
+        html += '<td valign="top" style="' + bgCss + bodyFont +
+                'padding:' + padV + 'px 14px ' + padV + 'px 12px;">' +
+                bodyHtml + "</td>"
+
+        html += "</tr>"
+        return html
+    }
+
+    function _markerRow(): var {
+        var cols = 2 + (root.highlightAccentBar || root.styledSystemLines ? 1 : 0)
+                     + (root.showTimestamps && root.timestampFormat !== "none" ? 1 : 0)
+                     + (root.showColumnDivider ? 1 : 0)
+        return '<tr><td colspan="' + cols + '" align="center" style="padding:6px 12px; ' +
+               'color:' + Theme.primary + '; font-family:\'' + Theme.fontFamily +
+               '\'; font-size:10px; font-weight:700;">' +
+               "&#8212;&#8212;&#8212;&nbsp;&nbsp;NEW MESSAGES&nbsp;&nbsp;&#8212;&#8212;&#8212;</td></tr>"
+    }
+
+    function _dateDividerRow(dateStr: var): var {
+        var cols = 2 + (root.highlightAccentBar || root.styledSystemLines ? 1 : 0)
+                     + (root.showTimestamps && root.timestampFormat !== "none" ? 1 : 0)
+                     + (root.showColumnDivider ? 1 : 0)
+        return '<tr><td colspan="' + cols + '" align="center" style="padding:8px 12px 4px 12px; ' +
+               'color:' + Theme.textDisabled + '; font-family:\'' + Theme.fontFamily +
+               '\'; font-size:10px; font-weight:600;">' +
+               "&#8212;&nbsp;&nbsp;" + root._esc(dateStr) + "&nbsp;&nbsp;&#8212;</td></tr>"
+    }
+
+    function _dateDividerBlock(dateStr: var): var {
+        return '<div align="center" style="margin:8px 0 4px 0; color:' + Theme.textDisabled +
+               '; font-family:\'' + Theme.fontFamily + '\'; font-size:10px; font-weight:600;">' +
+               "&#8212;&nbsp;&nbsp;" + root._esc(dateStr) + "&nbsp;&nbsp;&#8212;</div>"
+    }
+
+    // Render one entry as a rich-text block (classic inline mode).
     function _renderLine(entry: var, idx: var): var {
         var kind = String(entry.kind ?? "message")
         var nick = String(entry.nick ?? "")
@@ -254,13 +453,13 @@ Item {
 
         var isSelf = kind === "self" ||
                      (root.selfNick !== "" && nick.toLowerCase() === root.selfNick.toLowerCase())
-        var hit = root._isHighlight(text, kind, isSelf)
+        var hit = root._isHighlight(text, kind, isSelf, nick)
 
         var ind = root.hangingIndent
                   ? Math.round(root._prefixChars(entry, kind) * _fm.advanceWidth("0"))
                   : 0
 
-        var block = "margin:0; " +
+        var block = "margin:1px 0; " +
                     (ind > 0
                         ? "margin-left:" + ind + "px; text-indent:-" + ind + "px; "
                         : "") +
@@ -268,35 +467,35 @@ Item {
 
         var html = '<div style="' + block + '">'
 
-        if (root.showTimestamps && (entry.time ?? "") !== "")
+        var ts = root._formatTimestamp(entry)
+        if (ts !== "")
             html += '<span style="color:' + Theme.textDisabled + '">' +
-                    root._esc(entry.time) + "</span> "
+                    root._esc(ts) + "</span> "
 
         if (root._isEvent(kind)) {
             var ec = root._kindColor(kind)
             html += '<span style="color:' + ec + '">' + root._eventGlyph(kind) + " </span>"
             if (nick !== "")
-                html += '<span style="color:' + root._nickColor(nick) + '">' +
-                        root._esc(nick) + "</span> "
+                html += root._nickHtml(nick, root._nickColor(nick), "400") + " "
             html += '<span style="color:' + ec + '">' + root._formatCodes(text) + "</span>"
         } else if (kind === "action") {
             html += '<span style="color:' + Theme.textSecondary + '">* </span>'
-            html += '<span style="color:' + root._nickColor(nick) + '">' +
-                    root._esc(nick) + "</span> "
+            html += root._nickHtml(nick, root._nickColor(nick), "400") + " "
             html += '<span style="color:' + Theme.textPrimary + '; font-style:italic">' +
                     root._formatCodes(text) + "</span>"
         } else if (kind === "notice") {
-            html += '<span style="color:' + Theme.warning + '">-' + root._esc(nick) + "- </span>"
-            html += '<span style="color:' + Theme.warning + '">' + root._formatCodes(text) + "</span>"
+            if (nick !== "")
+                html += '<span style="color:' + Theme.warning + '">-' + root._esc(nick) + "- </span>"
+            html += '<span style="color:' + (nick !== "" ? Theme.warning : Theme.textSecondary) + '">' +
+                    root._formatCodes(text) + "</span>"
         } else if (kind === "error") {
             html += '<span style="color:' + Theme.error + '">' + root._formatCodes(text) + "</span>"
         } else {
             var pfx = String(entry.prefix ?? "")
             html += '<span style="color:' + Theme.textSecondary + '">&lt;</span>'
             if (pfx !== "")
-                html += '<span style="color:' + Theme.success + '">' + root._esc(pfx) + "</span>"
-            html += '<span style="color:' + root._nickColor(nick) + '; font-weight:' +
-                    (isSelf ? "700" : "400") + '">' + root._esc(nick) + "</span>"
+                html += '<span style="color:' + IrcPalette.modeColor(pfx) + '">' + root._esc(pfx) + "</span>"
+            html += root._nickHtml(nick, root._nickColor(nick), isSelf ? "700" : "400")
             html += '<span style="color:' + Theme.textSecondary + '">&gt;</span> '
             html += '<span style="color:' + Theme.textPrimary + '">' +
                     root._formatCodes(text) + "</span>"
@@ -330,8 +529,9 @@ Item {
         return Qt.rgba(c.r, c.g, c.b, Theme.dark ? 0.18 : 0.14)
     }
 
-    function _isHighlight(text: var, kind: var, isSelf: var): var {
-        if (isSelf || root._isEvent(kind)) return false
+    function _isHighlight(text: var, kind: var, isSelf: var, nick: var): var {
+        if (isSelf || root._isEvent(kind) || kind === "error") return false
+        if (kind === "notice" && String(nick ?? "") === "") return false
         var lower = text.toLowerCase()
         if (root.selfNick !== "" && lower.indexOf(root.selfNick.toLowerCase()) !== -1)
             return true
@@ -345,9 +545,33 @@ Item {
     // Whole-document rebuild. Cheap enough at maxLines ≈ 2000; if you push it
     // much higher, cache per-line HTML instead of re-rendering the buffer.
     readonly property string _document: {
+        // Touch theme/mode properties explicitly so QML re-evaluates on toggle.
+        var _t = Theme.dark
+        var _tf = root.timestampFormat
+        var _dd = root.showDateDividers
         var parts = []
-        for (var i = 0; i < root.lines.length; i++)
-            parts.push(root._renderLine(root.lines[i], i))
+        var prevDate = ""
+        if (root.alignedColumns) {
+            parts.push('<table width="100%" cellspacing="0" cellpadding="0">')
+            for (var i = 0; i < root.lines.length; i++) {
+                var ed = String(root.lines[i].date ?? "")
+                if (root.showDateDividers && ed !== "" && ed !== prevDate) {
+                    parts.push(root._dateDividerRow(ed))
+                    prevDate = ed
+                }
+                parts.push(root._renderAlignedRow(root.lines[i], i))
+            }
+            parts.push("</table>")
+            return parts.join("")
+        }
+        for (var j = 0; j < root.lines.length; j++) {
+            var jd = String(root.lines[j].date ?? "")
+            if (root.showDateDividers && jd !== "" && jd !== prevDate) {
+                parts.push(root._dateDividerBlock(jd))
+                prevDate = jd
+            }
+            parts.push(root._renderLine(root.lines[j], j))
+        }
         return parts.join("")
     }
 
@@ -356,15 +580,15 @@ Item {
         anchors.fill: parent
         color:        root.backgroundColor
         border.color: Theme.border
-        border.width: 1
+        border.width: root.showBorder ? 1 : 0
         clip:         true
 
         Flickable {
             id:              _flick
             anchors.fill:    parent
-            anchors.margins: 1
+            anchors.margins: root.showBorder ? 1 : 0
             contentWidth:    width
-            contentHeight:   _edit.implicitHeight
+            contentHeight:   _edit.implicitHeight + Theme.sp4
             boundsBehavior:  Flickable.StopAtBounds
             clip:            true
 
@@ -376,8 +600,8 @@ Item {
 
             TextEdit {
                 id:    _edit
-                width: _flick.width - Theme.sp4
-                x:     Theme.sp2
+                width: root.alignedColumns ? (_flick.width - Theme.sp2) : (_flick.width - Theme.sp4)
+                x:     root.alignedColumns ? 0 : Theme.sp2
                 y:     Theme.sp2
 
                 text:           root._document
@@ -394,7 +618,12 @@ Item {
                 font.family:      Theme.fontFamilyMono
                 font.pixelSize:   Theme.textSm
 
-                onLinkActivated: (link) => root.linkClicked(link)
+                onLinkActivated: (link) => {
+                    if (link.indexOf("irc-nick:") === 0)
+                        root.nickClicked(decodeURIComponent(link.substring(9)))
+                    else
+                        root.linkClicked(link)
+                }
 
                 // Copy-on-select (mIRC): copy the current selection to the
                 // clipboard shortly after it stops changing, so a drag-select
