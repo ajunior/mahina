@@ -84,6 +84,7 @@ set(MAHINA_QML_SOURCES
     Pagination.qml
     Stepper.qml
     Menu.qml
+    Shadow.qml
     Table.qml
     ModelTable.qml
     Stat.qml
@@ -392,6 +393,7 @@ qt_add_qml_module(Mahina
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/Mahina/Pagination.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/Mahina/Stepper.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/Mahina/Menu.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/Mahina/Shadow.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/Mahina/Table.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/Mahina/ModelTable.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/Mahina/Stat.qml"

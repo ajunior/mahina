@@ -875,6 +875,7 @@ const C=[
 {n:"SearchResultItem",c:"display",r:0,d:"Single search result row with title and excerpt.",w:"A list item optimised for search results: title, description excerpt with highlighted match text, and metadata.",h:"Column of Texts; match substrings wrapped in a highlight Rectangle.",u:["Search result lists","Command palette result rows","File search results"]},
 {n:"SegmentedControl",c:"inputs",r:0,d:"Inline mutually-exclusive option button row.",w:"A group of touching buttons in a pill container; only one is active at a time.",h:"Row of Rectangle buttons sharing a border; active button gets primary background.",u:["View mode toggles (list/grid)","Time range selectors (day/week/month)"]},
 {n:"SelectionRect",c:"utility",r:0,d:"Rubber-band selection rectangle drawn by drag.",w:"A drag-to-draw rectangle overlay on a canvas that selects all objects within its bounds on release.",h:"DragHandler tracks start + current position; Rectangle resizes accordingly; release emits selected items.",u:["Diagram editors","Image annotation","Canvas object selection"]},
+{n:"Shadow",c:"utility",r:0,d:"Soft drop shadow under a raised surface.",w:"Lifts a menu, popover or dialog off what is behind it, with the theme's elevation tokens (Sm, Md, Lg). Looks the same with hardware, software and offscreen rendering.",h:"Stacked translucent rounded rectangles behind the surface (z: -1): a tight contact edge plus wider, lower, fading rings. The strength comes from Theme.shadow*Opacity, three times as much on dark themes, and only the hue of Theme.shadowColor.",u:["Menus and dropdowns","Popovers and floating panels","Dialogs and cards above the page"],p:[{n:'size',t:'Size',d:'Md',desc:'<code>Sm</code> — chips, small cards | <code>Md</code> — menus, dropdowns | <code>Lg</code> — popovers, dialogs'},{n:'radius',t:'real',d:'Theme.radiusMd',desc:'The surface\'s corner radius'},{n:'strength',t:'real',d:'1.0',desc:'Scales the opacity, to soften the shadow of a large surface'}]},
 {n:"Sheet",c:"feedback",r:0,d:"Side-anchored panel dismissible by clicking outside.",w:"A panel anchored to one side of the window that slides in without fully blocking content; dismissed by clicking the scrim.",h:"Animates x/y from off-screen; semi-transparent scrim captures outside clicks to close.",u:["Secondary actions","Detail views in constrained layouts"]},
 {n:"ShortcutHint",c:"utility",r:0,d:"Inline keyboard shortcut display beside menu items.",w:"A row of key pills for one shortcut, in two sizes, beside a menu item or button. Keys are named the way the running platform names them — Ctrl prints as ⌘ on macOS — via the KeyLabels singleton.",h:"A Repeater over the keys array; each key is a Rectangle pill with a shadow strip, its label passed through KeyLabels.key() unless nativeKeys is false.",u:["Menu item accelerator hints","Tooltip shortcut mentions","Onboarding tips"],p:[{n:'keys',t:'var',d:'[]',desc:'Key names, one pill each'},{n:'size',t:'string',d:'"md"',desc:'<code>"sm"</code> or <code>"md"</code>'},{n:'nativeKeys',t:'bool',d:'true',desc:'Name keys the way the current platform does; false prints them exactly as given'}]},
 {n:"ShortcutManager",c:"editors",r:10,d:"Categorised shortcut list with inline key-capture rebinding.",w:"Shows all app shortcuts grouped by category; clicking a binding row enters capture mode for a new key combo.",h:"Loader-based mixed header/row list; _recordingId tracks which row is capturing Keys.onPressed.",u:["Application settings for custom keyboard shortcuts"]},
@@ -2343,6 +2344,14 @@ Button {
     onSelected: function(rect) {
         diagramCanvas.selectInRect(rect)
     }
+}`,
+  "Shadow": `Rectangle {
+    width: 220; height: 140
+    radius: Theme.radiusMd
+    color: Theme.surface
+    border.color: Theme.border
+
+    Shadow { size: Shadow.Size.Md; radius: Theme.radiusMd }
 }`,
   "Sheet": `Sheet {
     id:   filterSheet

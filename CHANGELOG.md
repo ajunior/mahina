@@ -7,6 +7,8 @@ existing component), **Fix** (bug fix), **Break** (breaking change), **Docs**.
 
 ## Unreleased
 
+- **New** `Shadow`, a soft drop shadow under a raised surface in three sizes (`Sm`, `Md`, `Lg`) from the theme's elevation tokens. It is drawn as stacked translucent rectangles, not a shader, so it shows with software and offscreen rendering too, and uses only the hue of `Theme.shadowColor`: a theme that gives that color an alpha of its own does not fade the shadow twice
+- **Feat** `Menu`, `ContextMenu` and `MenuBar`'s dropdowns cast a medium `Shadow`, so they stand off the window below instead of relying on their 1 px border
 - **Feat** `IrcTextView` adds opt-in timestamp formats (`timestampFormat`: `"time"`, `"iso"`, `"short"`, `"none"`), optional day-change headers (`showDateDividers`), clickable nicks (`clickableNicks` firing `nickClicked`), `showBorder`, and an optional aligned-column layout (`alignedColumns`, `showColumnDivider`, `nickColumnWidth`, `proportionalBody`, `styledSystemLines`, `highlightAccentBar`, `lineSpacingPx`). All defaults keep the classic monospaced single-stream view unchanged
 - **Fix** `IrcTextView` no longer highlights server notices without a sender when they contain `selfNick`, and omits the stray `-- ` prefix on senderless notices
 - **Fix** `IrcTextView` clamps its scroll offset when `contentHeight` shrinks (for example switching from a long buffer to a short query) and syncs `scrollToBottom()` after relayout so messages are never stranded above the viewport

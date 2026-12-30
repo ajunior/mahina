@@ -104,6 +104,8 @@ Item {
             radius:       Theme.radiusMd
             border.color: Theme.border
             border.width: 1
+
+            Shadow { size: Shadow.Size.Md }
         }
 
         contentItem: Column {
