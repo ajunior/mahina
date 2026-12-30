@@ -76,6 +76,8 @@ Item {
                     border.color: Theme.border; border.width: 1
                     z: 100
 
+                    Shadow { size: Shadow.Size.Md }
+
                     Column {
                         id:    _dropCol
                         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 4 }
