@@ -35,6 +35,9 @@ import Mahina
 //
 // Roles (model) or keys (fileEntries), by name:
 //   name        string, unique in the folder: selection is kept by name
+//   displayName optional: the label shown instead of name (a standard folder
+//               in the user's language, "Documentos" for "Documents"); the
+//               selection, the signals and rename still use name
 //   type        "dir" or "file"
 //   size        bytes (number); not shown for folders
 //   modified    a date, or text shown as it is
@@ -136,6 +139,7 @@ Item {
         for (const f of root._sorted) {
             _arrayModel.append({
                 name:       String(f.name ?? ""),
+                displayName: String(f.displayName ?? ""),
                 type:       f.type === "dir" ? "dir" : "file",
                 size:       Number(f.size ?? 0),
                 modified:   f.modified instanceof Date ? f.modified.toISOString() : String(f.modified ?? ""),
@@ -603,7 +607,7 @@ Item {
                             Text {
                                 visible: !_row.renaming
                                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                                text:   String(_row.model.name ?? "")
+                                text:   String(_row.model.displayName || _row.model.name || "")
                                 color:  Theme.textPrimary
                                 font { family: Theme.fontFamily; pixelSize: Theme.textSm; weight: _row.model.type === "dir" ? Font.Medium : Font.Normal }
                                 elide:  Text.ElideRight
@@ -689,7 +693,7 @@ Item {
                     Text {
                         visible: !_cell.renaming
                         anchors { left: parent.left; right: parent.right; top: _cellIcon.bottom; topMargin: 6; leftMargin: 4; rightMargin: 4 }
-                        text: String(_cell.model.name ?? "")
+                        text: String(_cell.model.displayName || _cell.model.name || "")
                         color: Theme.textPrimary
                         font { family: Theme.fontFamily; pixelSize: 12 }
                         horizontalAlignment: Text.AlignHCenter
