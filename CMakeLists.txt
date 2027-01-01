@@ -725,6 +725,10 @@ install(
     FILES_MATCHING
         PATTERN "qmldir"
         PATTERN "*.qmltypes"
+        # The module's output also holds assets/fonts, whose files are in the
+        # library's resources: without this the install leaves those folders
+        # empty, which packagers reject (FreeBSD's check-plist, for one).
+        PATTERN "assets" EXCLUDE
 )
 
 # 3. Inter, which the library also carries in its resources, for programs that
