@@ -5,6 +5,10 @@ All notable changes to Mahina are documented here.
 Entry prefixes: **New** (new component or asset), **Feat** (new capability on an
 existing component), **Fix** (bug fix), **Break** (breaking change), **Docs**.
 
+## Unreleased
+
+- **Feat** `FileManager` shows an optional `displayName` role (or key) in place of `name` in both views, so an app can show a folder under another label than its name on disk: a standard folder in the user's language, "Documentos" for `Documents`. Selection, the signals and inline rename keep using `name`; without the role nothing changes
+
 ## 0.45.33
 
 - **New** `Shadow`, a soft drop shadow under a raised surface in three sizes (`Sm`, `Md`, `Lg`) from the theme's elevation tokens. It is drawn as stacked translucent rectangles, not a shader, so it shows with software and offscreen rendering too, and uses only the hue of `Theme.shadowColor`: a theme that gives that color an alpha of its own does not fade the shadow twice
