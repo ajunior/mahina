@@ -5,6 +5,10 @@ All notable changes to Mahina are documented here.
 Entry prefixes: **New** (new component or asset), **Feat** (new capability on an
 existing component), **Fix** (bug fix), **Break** (breaking change), **Docs**.
 
+## Unreleased
+
+- **Fix** The install no longer leaves empty `assets/fonts` folders in the QML module's directory (`lib/qt6/qml/Mahina`), which packaging checks such as FreeBSD's `check-plist` reject. The fonts stay in the library's resources and in `share/fonts/Mahina`, as before
+
 ## 0.45.34
 
 - **Feat** `FileManager` shows an optional `displayName` role (or key) in place of `name` in both views, so an app can show a folder under another label than its name on disk: a standard folder in the user's language, "Documentos" for `Documents`. Selection, the signals and inline rename keep using `name`; without the role nothing changes
